@@ -1,0 +1,23 @@
+server:
+  port: 8088
+
+spring:
+  application:
+    name: file-transfer
+
+  # 文件上传大小限制
+  servlet:
+    multipart:
+      max-file-size: 1024MB
+      max-request-size: 1024MB
+
+  # 静态资源配置
+  web:
+    resources:
+      static-locations: classpath:/static/
+
+# 文件存储配置
+file:
+  upload-dir: ${user.dir}/uploads
+  # 下载缓冲区大小（字节）
+  download-buffer-size: 8192

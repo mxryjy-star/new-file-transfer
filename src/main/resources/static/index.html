@@ -1,0 +1,1294 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>文件传输管理系统</title>
+    <style>
+        /* ==================== 全局样式 ==================== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: #f0f2f5;
+            color: #333;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* ==================== 整体布局 ==================== */
+        .app-container {
+            display: flex;
+            height: 100vh;
+        }
+
+        /* ==================== 侧边栏 ==================== */
+        .sidebar {
+            width: 360px;
+            min-width: 360px;
+            background: #fff;
+            border-right: 1px solid #e8e8e8;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 2px 0 8px rgba(0, 0, 0, 0.06);
+        }
+
+        .sidebar-header {
+            padding: 20px 20px 16px;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .sidebar-header h2 {
+            font-size: 18px;
+            color: #1a1a1a;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .sidebar-header h2 .badge {
+            font-size: 12px;
+            background: #e6f7ff;
+            color: #1890ff;
+            padding: 2px 10px;
+            border-radius: 10px;
+            font-weight: normal;
+        }
+
+        /* 侧边栏分类标签 */
+        .sidebar-tabs {
+            display: flex;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .sidebar-tab {
+            flex: 1;
+            padding: 12px 8px;
+            text-align: center;
+            cursor: pointer;
+            font-size: 13px;
+            color: #666;
+            border-bottom: 2px solid transparent;
+            transition: all 0.3s;
+            position: relative;
+            user-select: none;
+        }
+
+        .sidebar-tab:hover {
+            color: #1890ff;
+            background: #fafafa;
+        }
+
+        .sidebar-tab.active {
+            color: #1890ff;
+            border-bottom-color: #1890ff;
+            font-weight: 500;
+        }
+
+        .sidebar-tab .count {
+            display: inline-block;
+            font-size: 11px;
+            background: #f0f0f0;
+            color: #999;
+            padding: 0 6px;
+            border-radius: 8px;
+            margin-left: 4px;
+            min-width: 18px;
+            text-align: center;
+        }
+
+        .sidebar-tab.active .count {
+            background: #e6f7ff;
+            color: #1890ff;
+        }
+
+        /* 侧边栏内容区 */
+        .sidebar-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 12px;
+        }
+
+        .sidebar-content::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        .sidebar-content::-webkit-scrollbar-thumb {
+            background: #d9d9d9;
+            border-radius: 2px;
+        }
+
+        /* 侧边栏列表项 */
+        .transfer-item {
+            background: #fafafa;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 8px;
+            border: 1px solid #f0f0f0;
+            transition: all 0.2s;
+        }
+
+        .transfer-item:hover {
+            border-color: #d9d9d9;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.04);
+        }
+
+        .transfer-item .item-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .transfer-item .item-name {
+            font-size: 13px;
+            font-weight: 500;
+            color: #1a1a1a;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            flex: 1;
+            margin-right: 8px;
+        }
+
+        .transfer-item .item-status {
+            font-size: 11px;
+            padding: 2px 8px;
+            border-radius: 10px;
+            white-space: nowrap;
+        }
+
+        .item-status.status-uploading {
+            background: #e6f7ff;
+            color: #1890ff;
+        }
+
+        .item-status.status-downloading {
+            background: #fff7e6;
+            color: #fa8c16;
+        }
+
+        .item-status.status-success {
+            background: #f6ffed;
+            color: #52c41a;
+        }
+
+        .item-status.status-failed {
+            background: #fff2f0;
+            color: #ff4d4f;
+        }
+
+        .transfer-item .item-info {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: #999;
+            margin-bottom: 6px;
+        }
+
+        .transfer-item .progress-bar {
+            height: 4px;
+            background: #f0f0f0;
+            border-radius: 2px;
+            overflow: hidden;
+        }
+
+        .transfer-item .progress-bar .progress-fill {
+            height: 100%;
+            border-radius: 2px;
+            transition: width 0.3s ease;
+        }
+
+        .progress-fill.fill-uploading {
+            background: linear-gradient(90deg, #1890ff, #69c0ff);
+        }
+
+        .progress-fill.fill-downloading {
+            background: linear-gradient(90deg, #fa8c16, #ffc069);
+        }
+
+        .progress-fill.fill-success {
+            background: linear-gradient(90deg, #52c41a, #95de64);
+        }
+
+        .progress-fill.fill-failed {
+            background: linear-gradient(90deg, #ff4d4f, #ff7875);
+        }
+
+        .transfer-item .item-error {
+            font-size: 11px;
+            color: #ff4d4f;
+            margin-top: 4px;
+            padding: 4px 8px;
+            background: #fff2f0;
+            border-radius: 4px;
+        }
+
+        .empty-tip {
+            text-align: center;
+            padding: 40px 20px;
+            color: #bfbfbf;
+            font-size: 14px;
+        }
+
+        .empty-tip .empty-icon {
+            font-size: 40px;
+            margin-bottom: 12px;
+            display: block;
+        }
+
+        /* ==================== 主内容区 ==================== */
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 24px 32px;
+            overflow-y: auto;
+        }
+
+        .main-header {
+            margin-bottom: 24px;
+        }
+
+        .main-header h1 {
+            font-size: 24px;
+            color: #1a1a1a;
+            font-weight: 600;
+        }
+
+        .main-header p {
+            font-size: 14px;
+            color: #999;
+            margin-top: 4px;
+        }
+
+        /* ==================== 上传区域 ==================== */
+        .upload-area {
+            background: #fff;
+            border: 2px dashed #d9d9d9;
+            border-radius: 12px;
+            padding: 40px 24px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-bottom: 24px;
+        }
+
+        .upload-area:hover {
+            border-color: #1890ff;
+            background: #fafcff;
+        }
+
+        .upload-area.dragover {
+            border-color: #1890ff;
+            background: #e6f7ff;
+        }
+
+        .upload-area .upload-icon {
+            font-size: 48px;
+            color: #1890ff;
+            margin-bottom: 12px;
+            display: block;
+        }
+
+        .upload-area .upload-text {
+            font-size: 16px;
+            color: #333;
+        }
+
+        .upload-area .upload-hint {
+            font-size: 13px;
+            color: #999;
+            margin-top: 8px;
+        }
+
+        /* 文件列表（已上传可下载） */
+        .file-list-section {
+            background: #fff;
+            border-radius: 12px;
+            padding: 20px;
+            flex: 1;
+        }
+
+        .file-list-section h3 {
+            font-size: 16px;
+            color: #1a1a1a;
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .file-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 12px;
+        }
+
+        .file-card {
+            background: #fafafa;
+            border: 1px solid #f0f0f0;
+            border-radius: 8px;
+            padding: 14px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            transition: all 0.2s;
+        }
+
+        .file-card:hover {
+            border-color: #d9d9d9;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+        }
+
+        .file-card .file-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .file-card .file-name {
+            font-size: 14px;
+            font-weight: 500;
+            color: #333;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .file-card .file-meta {
+            font-size: 12px;
+            color: #999;
+            margin-top: 4px;
+        }
+
+        .file-card .file-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        /* 按钮样式 */
+        .btn {
+            padding: 6px 16px;
+            border: none;
+            border-radius: 6px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            text-decoration: none;
+        }
+
+        .btn:active {
+            transform: scale(0.96);
+        }
+
+        .btn-primary {
+            background: #1890ff;
+            color: #fff;
+        }
+
+        .btn-primary:hover {
+            background: #40a9ff;
+        }
+
+        .btn-success {
+            background: #52c41a;
+            color: #fff;
+        }
+
+        .btn-success:hover {
+            background: #73d13d;
+        }
+
+        .btn-danger {
+            background: #ff4d4f;
+            color: #fff;
+        }
+
+        .btn-danger:hover {
+            background: #ff7875;
+        }
+
+        .btn-default {
+            background: #fff;
+            color: #333;
+            border: 1px solid #d9d9d9;
+        }
+
+        .btn-default:hover {
+            color: #1890ff;
+            border-color: #1890ff;
+        }
+
+        .btn-sm {
+            padding: 4px 12px;
+            font-size: 12px;
+        }
+
+        /* ==================== 上传进度弹窗 ==================== */
+        .upload-progress-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.45);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .upload-progress-overlay.show {
+            display: flex;
+        }
+
+        .upload-progress-modal {
+            background: #fff;
+            border-radius: 12px;
+            padding: 32px;
+            width: 420px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+        }
+
+        .upload-progress-modal h3 {
+            font-size: 18px;
+            margin-bottom: 20px;
+            color: #1a1a1a;
+        }
+
+        .upload-progress-modal .progress-info {
+            display: flex;
+            justify-content: space-between;
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 12px;
+        }
+
+        .upload-progress-modal .progress-track {
+            height: 8px;
+            background: #f0f0f0;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-bottom: 16px;
+        }
+
+        .upload-progress-modal .progress-track .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #1890ff, #69c0ff);
+            border-radius: 4px;
+            transition: width 0.3s ease;
+            width: 0%;
+        }
+
+        .upload-progress-modal .file-name-display {
+            font-size: 13px;
+            color: #999;
+            margin-bottom: 20px;
+            word-break: break-all;
+        }
+
+        /* ==================== WebSocket 连接状态 ==================== */
+        .connection-status {
+            position: fixed;
+            bottom: 16px;
+            right: 16px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            background: #fff;
+            border-radius: 20px;
+            font-size: 12px;
+            color: #999;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            z-index: 999;
+        }
+
+        .connection-status .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #ff4d4f;
+        }
+
+        .connection-status .dot.connected {
+            background: #52c41a;
+        }
+
+        .connection-status .dot.connecting {
+            background: #fa8c16;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        /* ==================== 响应式 ==================== */
+        @media (max-width: 768px) {
+            .sidebar {
+                width: 280px;
+                min-width: 280px;
+            }
+
+            .main-content {
+                padding: 16px;
+            }
+
+            .file-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* ==================== 时间标签 ==================== */
+        .time-tag {
+            font-size: 11px;
+            color: #bbb;
+        }
+    </style>
+</head>
+<body>
+<div class="app-container">
+    <!-- ==================== 侧边栏 ==================== -->
+    <aside class="sidebar">
+        <div class="sidebar-header">
+            <h2>
+                📋 传输列表
+                <span class="badge" id="totalBadge">0</span>
+            </h2>
+        </div>
+
+        <!-- 分类标签 -->
+        <div class="sidebar-tabs">
+            <div class="sidebar-tab active" data-tab="uploading" onclick="switchTab('uploading')">
+                ⬆ 正在上传
+                <span class="count" id="uploadingCount">0</span>
+            </div>
+            <div class="sidebar-tab" data-tab="downloading" onclick="switchTab('downloading')">
+                ⬇ 正在下载
+                <span class="count" id="downloadingCount">0</span>
+            </div>
+            <div class="sidebar-tab" data-tab="completed" onclick="switchTab('completed')">
+                ✅ 传输完成
+                <span class="count" id="completedCount">0</span>
+            </div>
+        </div>
+
+        <!-- 内容区域 -->
+        <div class="sidebar-content" id="sidebarContent">
+            <!-- 内容由 JavaScript 动态渲染 -->
+        </div>
+    </aside>
+
+    <!-- ==================== 主内容区 ==================== -->
+    <main class="main-content">
+        <div class="main-header">
+            <h1>📁 文件传输管理</h1>
+            <p>支持文件上传和下载，实时显示传输进度</p>
+        </div>
+
+        <!-- 上传区域 -->
+        <div class="upload-area" id="uploadArea"
+             onclick="document.getElementById('fileInput').click()"
+             ondragover="handleDragOver(event)"
+             ondrop="handleDrop(event)">
+            <span class="upload-icon">📤</span>
+            <div class="upload-text">点击或拖拽文件到此处上传</div>
+            <div class="upload-hint">支持任意格式文件，单个文件最大 1024MB</div>
+        </div>
+
+        <!-- 已上传文件列表 -->
+        <div class="file-list-section">
+            <h3>📄 已上传文件（可下载）</h3>
+            <div id="fileListContainer">
+                <div class="empty-tip">
+                    <span class="empty-icon">📭</span>
+                    暂无已上传的文件
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<!-- ==================== 上传进度弹窗 ==================== -->
+<div class="upload-progress-overlay" id="uploadProgressOverlay">
+    <div class="upload-progress-modal">
+        <h3>📤 正在上传文件...</h3>
+        <div class="file-name-display" id="uploadFileName">正在准备...</div>
+        <div class="progress-info">
+            <span id="uploadProgressText">0%</span>
+            <span id="uploadSpeedText">--</span>
+        </div>
+        <div class="progress-track">
+            <div class="progress-fill" id="uploadProgressFill"></div>
+        </div>
+        <div style="text-align: right; margin-top: 8px;">
+            <span id="uploadSizeText" style="font-size: 12px; color: #999;">计算中...</span>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== WebSocket 状态 ==================== -->
+<div class="connection-status">
+    <span class="dot" id="wsDot"></span>
+    <span id="wsStatus">未连接</span>
+</div>
+
+<!-- ==================== 隐藏的文件选择器 ==================== -->
+<input type="file" id="fileInput" style="display: none" onchange="handleFileSelect(event)">
+
+<script>
+    // ================================================================
+    //  全局状态
+    // ================================================================
+    const STATE = {
+        // 所有传输记录，key=id, value=record
+        records: {},
+        // 已上传的文件列表（用于展示可下载的文件）
+        uploadedFiles: [],
+        // 当前选中的侧边栏标签
+        currentTab: 'uploading',
+        // WebSocket 连接
+        ws: null,
+        // 是否已连接到 WebSocket
+        wsConnected: false,
+    };
+
+    // ================================================================
+    //  WebSocket 连接
+    // ================================================================
+    function connectWebSocket() {
+        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const wsUrl = `${protocol}//${window.location.host}/ws/progress`;
+
+        updateConnectionStatus('connecting', '连接中...');
+
+        const ws = new WebSocket(wsUrl);
+
+        ws.onopen = function () {
+            STATE.wsConnected = true;
+            updateConnectionStatus('connected', '已连接');
+            console.log('WebSocket 连接成功');
+        };
+
+        ws.onmessage = function (event) {
+            try {
+                const record = JSON.parse(event.data);
+                handleProgressMessage(record);
+            } catch (e) {
+                console.error('解析 WebSocket 消息失败:', e);
+            }
+        };
+
+        ws.onclose = function () {
+            STATE.wsConnected = false;
+            updateConnectionStatus('disconnected', '已断开');
+            console.log('WebSocket 连接断开，5秒后重连...');
+            setTimeout(connectWebSocket, 5000);
+        };
+
+        ws.onerror = function () {
+            STATE.wsConnected = false;
+            updateConnectionStatus('disconnected', '连接错误');
+            console.error('WebSocket 连接错误');
+        };
+
+        STATE.ws = ws;
+    }
+
+    function updateConnectionStatus(status, text) {
+        const dot = document.getElementById('wsDot');
+        const statusEl = document.getElementById('wsStatus');
+        dot.className = 'dot';
+        if (status === 'connected') {
+            dot.classList.add('connected');
+        } else if (status === 'connecting') {
+            dot.classList.add('connecting');
+        }
+        statusEl.textContent = text;
+    }
+
+    // ================================================================
+    //  处理 WebSocket 推送的进度消息
+    // ================================================================
+    function handleProgressMessage(record) {
+        // 更新本地记录
+        STATE.records[record.id] = record;
+
+        // 刷新侧边栏
+        renderSidebar();
+
+        // 如果是上传成功的文件，刷新文件列表
+        if (record.transferType === 'upload' && record.status === 'SUCCESS') {
+            loadUploadedFiles();
+        }
+
+        // 更新计数徽标
+        updateCountBadges();
+    }
+
+    // ================================================================
+    //  加载已上传的文件列表
+    // ================================================================
+    function loadUploadedFiles() {
+        // 从所有记录中筛选出上传成功的文件
+        const uploaded = [];
+        for (const id in STATE.records) {
+            const r = STATE.records[id];
+            if (r.transferType === 'upload' && r.status === 'SUCCESS') {
+                uploaded.push({
+                    id: r.id,
+                    fileName: r.fileName,
+                    fileSize: r.fileSize,
+                    fileSizeDisplay: r.fileSizeDisplay,
+                    filePath: r.filePath,
+                    createTime: r.createTime
+                });
+            }
+        }
+        // 按时间倒序排列
+        uploaded.sort((a, b) => new Date(b.createTime) - new Date(a.createTime));
+        STATE.uploadedFiles = uploaded;
+        renderUploadedFiles();
+    }
+
+    // ================================================================
+    //  渲染侧边栏
+    // ================================================================
+    function renderSidebar() {
+        const content = document.getElementById('sidebarContent');
+        const records = Object.values(STATE.records);
+
+        // 按状态分类
+        const uploading = records.filter(r => r.status === 'UPLOADING');
+        const downloading = records.filter(r => r.status === 'DOWNLOADING');
+        const success = records.filter(r => r.status === 'SUCCESS');
+        const failed = records.filter(r => r.status === 'FAILED');
+
+        // 按创建时间倒序
+        const sortByTime = (a, b) => new Date(b.createTime) - new Date(a.createTime);
+        uploading.sort(sortByTime);
+        downloading.sort(sortByTime);
+        success.sort(sortByTime);
+        failed.sort(sortByTime);
+
+        // 根据当前标签渲染
+        let listItems = [];
+        let emptyText = '';
+
+        switch (STATE.currentTab) {
+            case 'uploading':
+                listItems = uploading;
+                emptyText = '暂无正在上传的文件';
+                break;
+            case 'downloading':
+                listItems = downloading;
+                emptyText = '暂无正在下载的文件';
+                break;
+            case 'completed':
+                // 已完成包括成功和失败
+                listItems = [...success, ...failed];
+                if (listItems.length === 0) {
+                    emptyText = '暂无传输完成的记录';
+                }
+                break;
+        }
+
+        if (listItems.length === 0) {
+            content.innerHTML = `
+                    <div class="empty-tip">
+                        <span class="empty-icon">📋</span>
+                        ${emptyText}
+                    </div>
+                `;
+            return;
+        }
+
+        // 生成列表 HTML
+        let html = '';
+        for (const item of listItems) {
+            const statusText = getStatusText(item.status);
+            const statusClass = getStatusClass(item.status);
+            const fillClass = getFillClass(item.status);
+            const progress = item.progress || 0;
+            const timeStr = formatTime(item.createTime);
+            const typeIcon = item.transferType === 'upload' ? '⬆' : '⬇';
+
+            html += `
+                    <div class="transfer-item">
+                        <div class="item-header">
+                            <span class="item-name">${typeIcon} ${escapeHtml(item.fileName)}</span>
+                            <span class="item-status ${statusClass}">${statusText}</span>
+                        </div>
+                        <div class="item-info">
+                            <span>${item.fileSizeDisplay || '--'}</span>
+                            <span class="time-tag">${timeStr}</span>
+                        </div>
+                        <div class="progress-bar">
+                            <div class="progress-fill ${fillClass}" style="width: ${progress}%"></div>
+                        </div>
+                        ${item.status === 'FAILED' && item.errorMessage ? `
+                            <div class="item-error">❌ ${escapeHtml(item.errorMessage)}</div>
+                        ` : ''}
+                        ${(item.status === 'SUCCESS' && item.transferType === 'upload') ? `
+                            <div style="margin-top: 6px; text-align: right;">
+                                <button class="btn btn-primary btn-sm" onclick="downloadFile('${item.id}')">
+                                    ⬇ 下载
+                                </button>
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+        }
+
+        content.innerHTML = html;
+    }
+
+    // ================================================================
+    //  渲染已上传文件列表（可下载）
+    // ================================================================
+    function renderUploadedFiles() {
+        const container = document.getElementById('fileListContainer');
+        const files = STATE.uploadedFiles;
+
+        if (files.length === 0) {
+            container.innerHTML = `
+                    <div class="empty-tip">
+                        <span class="empty-icon">📭</span>
+                        暂无已上传的文件
+                    </div>
+                `;
+            return;
+        }
+
+        let html = '<div class="file-grid">';
+        for (const file of files) {
+            const timeStr = formatTime(file.createTime);
+            html += `
+                    <div class="file-card">
+                        <div class="file-info">
+                            <div class="file-name">📄 ${escapeHtml(file.fileName)}</div>
+                            <div class="file-meta">
+                                <span>${file.fileSizeDisplay || '--'}</span>
+                                <span style="margin-left: 12px;">${timeStr}</span>
+                            </div>
+                        </div>
+                        <div class="file-actions">
+                            <button class="btn btn-primary btn-sm" onclick="downloadFile('${file.id}')">
+                                ⬇ 下载
+                            </button>
+                        </div>
+                    </div>
+                `;
+        }
+        html += '</div>';
+        container.innerHTML = html;
+    }
+
+    // ================================================================
+    //  切换侧边栏标签
+    // ================================================================
+    function switchTab(tab) {
+        STATE.currentTab = tab;
+
+        // 更新标签样式
+        document.querySelectorAll('.sidebar-tab').forEach(el => {
+            el.classList.toggle('active', el.dataset.tab === tab);
+        });
+
+        renderSidebar();
+    }
+
+    // ================================================================
+    //  更新计数徽标
+    // ================================================================
+    function updateCountBadges() {
+        const records = Object.values(STATE.records);
+        const uploading = records.filter(r => r.status === 'UPLOADING').length;
+        const downloading = records.filter(r => r.status === 'DOWNLOADING').length;
+        const completed = records.filter(r => r.status === 'SUCCESS' || r.status === 'FAILED').length;
+        const total = records.length;
+
+        document.getElementById('uploadingCount').textContent = uploading;
+        document.getElementById('downloadingCount').textContent = downloading;
+        document.getElementById('completedCount').textContent = completed;
+        document.getElementById('totalBadge').textContent = total;
+    }
+
+    // ================================================================
+    //  模拟进度工具函数
+    // ================================================================
+    /**
+     * 模拟传输进度（前端假进度）
+     * 策略：快速到30%，然后慢慢爬到90%，等待实际完成信号跳到100%
+     *
+     * @param {string} transferId 传输记录ID
+     * @param {string} fileName 文件名
+     * @param {string} fileSizeDisplay 文件大小显示
+     * @param {string} transferType 传输类型（upload/download）
+     */
+    function startSimulatedProgress(transferId, fileName, fileSizeDisplay, transferType) {
+        // 创建本地模拟传输记录
+        if (!STATE.records[transferId]) {
+            STATE.records[transferId] = {
+                id: transferId,
+                fileName: fileName,
+                fileSizeDisplay: fileSizeDisplay,
+                transferType: transferType,
+                status: transferType === 'upload' ? 'UPLOADING' : 'DOWNLOADING',
+                transferredBytes: 0,
+                progress: 0,
+                createTime: new Date().toISOString()
+            };
+        }
+
+        // 启动模拟进度定时器
+        let progress = 0;
+        const interval = setInterval(function () {
+            const record = STATE.records[transferId];
+            if (!record) {
+                clearInterval(interval);
+                return;
+            }
+
+            // 如果已经完成（progress >= 100），停止模拟
+            if (record.progress >= 100) {
+                clearInterval(interval);
+                return;
+            }
+
+            // 模拟进度策略
+            if (progress < 30) {
+                // 0-30%: 快速上升，每次+5%
+                progress += 5;
+            } else if (progress < 60) {
+                // 30-60%: 中速，每次+2%
+                progress += 2;
+            } else if (progress < 80) {
+                // 60-80%: 慢速，每次+1%
+                progress += 1;
+            } else if (progress < 90) {
+                // 80-90%: 很慢，每两次+1%
+                progress += 0.5;
+            }
+            // 超过90%后停止，等待后端实际完成消息
+
+            if (progress > 90) progress = 90;
+            record.progress = Math.round(progress);
+            record.transferredBytes = Math.round(progress * record.fileSize / 100);
+
+            // 刷新侧边栏
+            renderSidebar();
+            updateCountBadges();
+        }, 300);
+
+        // 存储定时器引用，方便后续清理
+        STATE.records[transferId]._timer = interval;
+    }
+
+    /**
+     * 完成模拟进度（跳转到100%）
+     */
+    function completeSimulatedProgress(transferId, success, errorMsg) {
+        const record = STATE.records[transferId];
+        if (!record) return;
+
+        // 停止模拟定时器
+        if (record._timer) {
+            clearInterval(record._timer);
+            delete record._timer;
+        }
+
+        // 更新为最终状态
+        record.progress = 100;
+        record.transferredBytes = record.fileSize || 0;
+        record.status = success ? 'SUCCESS' : 'FAILED';
+        if (errorMsg) {
+            record.errorMessage = errorMsg;
+        }
+        record.completeTime = new Date().toISOString();
+
+        // 渲染侧边栏
+        renderSidebar();
+        updateCountBadges();
+        loadUploadedFiles();
+    }
+
+    // ================================================================
+    //  文件上传（前端模拟进度）
+    // ================================================================
+    function startUpload(file) {
+        const formData = new FormData();
+        formData.append('file', file);
+
+        // 生成一个本地临时ID用于进度追踪
+        const tempId = 'upload_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+
+        // 显示上传进度弹窗
+        const overlay = document.getElementById('uploadProgressOverlay');
+        const fileNameEl = document.getElementById('uploadFileName');
+        const progressFill = document.getElementById('uploadProgressFill');
+        const progressText = document.getElementById('uploadProgressText');
+        const speedText = document.getElementById('uploadSpeedText');
+        const sizeText = document.getElementById('uploadSizeText');
+
+        overlay.classList.add('show');
+        fileNameEl.textContent = file.name;
+        progressFill.style.width = '0%';
+        progressText.textContent = '0%';
+        speedText.textContent = '--';
+        sizeText.textContent = `0 / ${formatFileSize(file.size)}`;
+
+        // 启动前端模拟进度（更新弹窗中的进度条）
+        let simProgress = 0;
+        const simInterval = setInterval(function () {
+            if (simProgress < 30) simProgress += 5;
+            else if (simProgress < 60) simProgress += 2;
+            else if (simProgress < 80) simProgress += 1;
+            else if (simProgress < 90) simProgress += 0.5;
+            if (simProgress > 90) simProgress = 90;
+
+            const pct = Math.round(simProgress);
+            progressFill.style.width = pct + '%';
+            progressText.textContent = pct + '%';
+            sizeText.textContent = `${formatFileSize(file.size * simProgress / 100)} / ${formatFileSize(file.size)}`;
+        }, 300);
+
+        const xhr = new XMLHttpRequest();
+
+        xhr.onload = function () {
+            clearInterval(simInterval);
+            // 跳转到100%
+            progressFill.style.width = '100%';
+            progressText.textContent = '100%';
+            sizeText.textContent = formatFileSize(file.size);
+
+            setTimeout(function () {
+                overlay.classList.remove('show');
+            }, 500);
+
+            if (xhr.status === 200) {
+                try {
+                    const result = JSON.parse(xhr.responseText);
+                    if (result.code === 200) {
+                        console.log('上传成功:', result.data);
+                    } else {
+                        alert('上传失败: ' + result.message);
+                    }
+                } catch (e) {
+                    console.error('解析响应失败:', e);
+                }
+            } else {
+                alert('上传失败，服务器返回状态码: ' + xhr.status);
+            }
+        };
+
+        xhr.onerror = function () {
+            clearInterval(simInterval);
+            overlay.classList.remove('show');
+            alert('上传失败，网络错误');
+        };
+
+        xhr.onabort = function () {
+            clearInterval(simInterval);
+            overlay.classList.remove('show');
+        };
+
+        xhr.open('POST', '/api/file/upload', true);
+        xhr.send(formData);
+    }
+
+    // ================================================================
+    //  下载文件（前端模拟进度）
+    // ================================================================
+    function downloadFile(recordId) {
+        const record = STATE.records[recordId];
+        if (!record) {
+            alert('记录不存在');
+            return;
+        }
+
+        // 生成一个下载用的临时ID
+        const downloadId = 'download_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+
+        // 开始模拟下载进度（在侧边栏显示）
+        startSimulatedProgress(downloadId, record.fileName, record.fileSizeDisplay, 'download');
+
+        // 打开下载链接
+        const downloadUrl = `/api/file/download?id=${encodeURIComponent(recordId)}&filePath=${encodeURIComponent(record.filePath)}`;
+        window.open(downloadUrl, '_blank');
+
+        // 监听WebSocket消息，当后端推送该下载完成时，结束模拟进度
+        const checkComplete = setInterval(function () {
+            const realRecord = STATE.records[recordId];
+            if (realRecord && (realRecord.status === 'SUCCESS' || realRecord.status === 'FAILED')) {
+                // 后端已标记完成，将模拟记录也置为完成
+                completeSimulatedProgress(downloadId, realRecord.status === 'SUCCESS', realRecord.errorMessage);
+                clearInterval(checkComplete);
+            }
+        }, 500);
+
+        // 超时保护：最多模拟30秒，30秒后自动完成
+        setTimeout(function () {
+            const simRecord = STATE.records[downloadId];
+            if (simRecord && simRecord.progress < 100) {
+                completeSimulatedProgress(downloadId, true);
+            }
+            clearInterval(checkComplete);
+        }, 30000);
+    }
+
+    // ================================================================
+    //  文件选择与拖拽处理
+    // ================================================================
+    function handleFileSelect(event) {
+        const file = event.target.files[0];
+        if (file) {
+            startUpload(file);
+        }
+        event.target.value = '';
+    }
+
+    function handleDragOver(event) {
+        event.preventDefault();
+        event.stopPropagation();
+        document.getElementById('uploadArea').classList.add('dragover');
+    }
+
+    function handleDrop(event) {
+        event.preventDefault();
+        event.stopPropagation();
+        document.getElementById('uploadArea').classList.remove('dragover');
+
+        const file = event.dataTransfer.files[0];
+        if (file) {
+            startUpload(file);
+        }
+    }
+
+    // 拖拽离开时移除高亮
+    document.addEventListener('dragover', function (e) {
+        e.preventDefault();
+    });
+
+    document.addEventListener('drop', function (e) {
+        e.preventDefault();
+    });
+
+    document.getElementById('uploadArea').addEventListener('dragleave', function () {
+        this.classList.remove('dragover');
+    });
+
+    // ================================================================
+    //  加载初始数据
+    // ================================================================
+    function loadInitialData() {
+        fetch('/api/file/records')
+            .then(response => response.json())
+            .then(result => {
+                if (result.code === 200) {
+                    const data = result.data;
+                    // 合并所有记录
+                    const allCategories = ['uploading', 'downloading', 'success', 'failed'];
+                    for (const category of allCategories) {
+                        const list = data[category] || [];
+                        for (const record of list) {
+                            STATE.records[record.id] = record;
+                        }
+                    }
+
+                    // 渲染侧边栏
+                    renderSidebar();
+                    updateCountBadges();
+                    loadUploadedFiles();
+                }
+            })
+            .catch(err => {
+                console.error('加载初始数据失败:', err);
+            });
+    }
+
+    // ================================================================
+    //  工具函数
+    // ================================================================
+    function getStatusText(status) {
+        const map = {
+            'UPLOADING': '上传中',
+            'DOWNLOADING': '下载中',
+            'SUCCESS': '已完成',
+            'FAILED': '失败'
+        };
+        return map[status] || status;
+    }
+
+    function getStatusClass(status) {
+        const map = {
+            'UPLOADING': 'status-uploading',
+            'DOWNLOADING': 'status-downloading',
+            'SUCCESS': 'status-success',
+            'FAILED': 'status-failed'
+        };
+        return map[status] || '';
+    }
+
+    function getFillClass(status) {
+        const map = {
+            'UPLOADING': 'fill-uploading',
+            'DOWNLOADING': 'fill-downloading',
+            'SUCCESS': 'fill-success',
+            'FAILED': 'fill-failed'
+        };
+        return map[status] || '';
+    }
+
+    function formatTime(timeStr) {
+        if (!timeStr) return '--';
+        try {
+            const date = new Date(timeStr);
+            const pad = n => String(n).padStart(2, '0');
+            return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+        } catch (e) {
+            return timeStr;
+        }
+    }
+
+    function formatFileSize(bytes) {
+        if (!bytes || bytes <= 0) return '0 B';
+        const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(1024));
+        const size = bytes / Math.pow(1024, i);
+        return size.toFixed(2) + ' ' + units[i];
+    }
+
+    function formatSpeed(bytesPerSec) {
+        if (!bytesPerSec || bytesPerSec <= 0) return '--';
+        return formatFileSize(bytesPerSec) + '/s';
+    }
+
+    function escapeHtml(str) {
+        if (!str) return '';
+        const div = document.createElement('div');
+        div.textContent = str;
+        return div.innerHTML;
+    }
+
+    // ================================================================
+    //  初始化
+    // ================================================================
+    document.addEventListener('DOMContentLoaded', function () {
+        // 连接 WebSocket
+        connectWebSocket();
+
+        // 加载初始数据
+        loadInitialData();
+    });
+</script>
+</body>
+</html>
